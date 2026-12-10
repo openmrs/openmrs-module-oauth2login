@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.runners.MockitoJUnitRunner;
 import org.openmrs.Role;
 import org.openmrs.User;
+import org.openmrs.api.APIException;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Authenticated;
 import org.openmrs.api.context.Context;
@@ -33,6 +34,8 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.fail;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyList;
 import static org.mockito.Mockito.anyString;
@@ -106,6 +109,28 @@ public class OAuth2UserInfoAuthenticationSchemeTest {
 		
 		Set<String> roleNames = result.getUser().getRoles().stream().map(Role::getRole).collect(Collectors.toSet());
 		assertEquals(Collections.singleton("Midwife"), roleNames);
+	}
+	
+	@Test
+	public void authenticate_shouldDenyTheSignInWhenTheUserCouldNotBeUpdated() throws Exception {
+		// the stored user has the role 'Nurse', the identity provider now says 'Midwife' but the update is refused
+		Set<String> storedRoleNames = new HashSet<>(Collections.singletonList("Nurse"));
+		when(userService.getUserByUsername("tester")).thenAnswer(invocation -> userWithRoles(storedRoleNames));
+		when(userService.getRole(anyString())).thenAnswer(invocation -> new Role((String) invocation.getArguments()[0]));
+		APIException failure = new APIException("the email is already in use");
+		when(userService.saveUser(any(User.class))).thenThrow(failure);
+		when(userInfo.getUsername()).thenReturn("tester");
+		when(userInfo.getOpenmrsUser()).thenReturn(new User());
+		when(userInfo.getRoleNames()).thenReturn(Collections.singletonList("Midwife"));
+		
+		try {
+			authScheme.authenticate(credentials);
+			fail("the sign-in should have been denied");
+		}
+		catch (ContextAuthenticationException e) {
+			assertSame(failure, e.getCause());
+		}
+		verify(contextDAO, never()).getUserByUsername(anyString());
 	}
 	
 	private static User userWithRoles(Set<String> roleNames) {

@@ -114,14 +114,21 @@ public class OAuth2UserInfoAuthenticationScheme extends DaoAuthenticationScheme 
 	 * Updates an existing user from the user info, roles included, and waits for the update to be
 	 * saved. It runs as the daemon user since nobody is authenticated yet. Users that do not exist
 	 * yet are left to {@link #createUser(UserInfo)}.
+	 * 
+	 * @throws ContextAuthenticationException if the user could not be updated, so that nobody is
+	 *             signed in with roles that the identity provider may have removed since.
 	 */
-	private void updateUser(UserInfo userInfo) {
+	private void updateUser(UserInfo userInfo) throws ContextAuthenticationException {
+		UpdateUserTask task = new UpdateUserTask(userService, userInfo);
 		try {
-			UpdateUserTask task = new UpdateUserTask(userService, userInfo);
 			Daemon.runInDaemonThreadAndWait(task, daemonToken);
 		}
 		catch (Exception e) {
 			throw new ContextAuthenticationException(e.getMessage(), e);
+		}
+		if (!task.isCompleted()) {
+			throw new ContextAuthenticationException("The OpenMRS user '" + userInfo.getUsername()
+			        + "' could not be updated from the user info, the sign-in is denied.", task.getFailure());
 		}
 	}
 }
