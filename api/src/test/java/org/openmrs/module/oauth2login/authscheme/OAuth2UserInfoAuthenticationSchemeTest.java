@@ -81,6 +81,7 @@ public class OAuth2UserInfoAuthenticationSchemeTest {
 		
 		verify(contextDAO).createUser(eq(newUser), anyString(), eq(Arrays.asList("Provider", "Nurse")));
 		verify(userService, never()).saveUser(any(User.class));
+		verify(userInfo, never()).getOpenmrsUser();
 		assertNotNull(result);
 	}
 	
