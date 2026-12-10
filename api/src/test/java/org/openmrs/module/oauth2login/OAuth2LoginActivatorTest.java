@@ -12,6 +12,9 @@ package org.openmrs.module.oauth2login;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.openmrs.api.context.Context;
+import org.openmrs.module.DaemonToken;
+import org.openmrs.module.DaemonTokenAware;
 import org.openmrs.module.ModuleException;
 import org.openmrs.module.ModuleFactory;
 import org.powermock.api.mockito.PowerMockito;
@@ -22,12 +25,13 @@ import java.io.IOException;
 import java.util.Properties;
 
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.powermock.api.mockito.PowerMockito.mock;
 import static org.powermock.api.mockito.PowerMockito.verifyStatic;
 import static org.powermock.api.mockito.PowerMockito.when;
 
 @RunWith(PowerMockRunner.class)
-@PrepareForTest({ PropertyUtils.class, ModuleFactory.class })
+@PrepareForTest({ PropertyUtils.class, ModuleFactory.class, Context.class })
 public class OAuth2LoginActivatorTest {
 	
 	private OAuth2LoginActivator activator;
@@ -104,5 +108,25 @@ public class OAuth2LoginActivatorTest {
 		when(PropertyUtils.getOAuth2Properties()).thenThrow(new IOException());
 		
 		activator.willStart();
+	}
+	
+	@Test
+	public void contextRefreshed_shouldSetDaemonTokenOnTheAuthenticationSchemeOfTheRefreshedContext() {
+		// Setup
+		PowerMockito.mockStatic(Context.class);
+		DaemonToken daemonToken = mock(DaemonToken.class);
+		DaemonTokenAware authScheme = mock(DaemonTokenAware.class);
+		DaemonTokenAware authSchemeAfterRefresh = mock(DaemonTokenAware.class);
+		when(Context.getRegisteredComponent(OAuth2LoginConstants.AUTH_SCHEME_COMPONENT, DaemonTokenAware.class)).thenReturn(
+		    authScheme, authSchemeAfterRefresh);
+		activator.setDaemonToken(daemonToken);
+		
+		// Replay, at startup and then when another module is started or stopped
+		activator.contextRefreshed();
+		activator.contextRefreshed();
+		
+		// Verify
+		verify(authScheme).setDaemonToken(daemonToken);
+		verify(authSchemeAfterRefresh).setDaemonToken(daemonToken);
 	}
 }
