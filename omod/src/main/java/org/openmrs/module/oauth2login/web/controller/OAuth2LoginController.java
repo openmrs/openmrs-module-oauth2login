@@ -92,13 +92,13 @@ public class OAuth2LoginController {
 			throw new RuntimeException(e);
 		}
         catch (OAuth2AccessDeniedException e) {
-            log.debug("OAuth2AccessDeniedException: " + e.getMessage());
-            Throwable cause = e.getCause();
-            if (cause instanceof ResourceAccessException) {
-                log.debug("ResourceAccessException: " + cause.getMessage());
-            }
-            throw e;
-        }
+			log.debug("OAuth2AccessDeniedException: " + e.getMessage());
+			Throwable cause = e.getCause();
+			if (cause instanceof ResourceAccessException) {
+				log.debug("ResourceAccessException: " + cause.getMessage());
+			}
+			throw e;
+		}
 		
 		final UserInfo userInfo = new UserInfo(oauth2Props, userInfoJson);
 		try {
@@ -120,11 +120,11 @@ public class OAuth2LoginController {
 			Throwable cause = e.getCause();
 			if (cause instanceof ValidationException) {
 				log.warn("The user '" + userInfo
-				        + "' was authenticated with the identity provider but could not be created in Openmrs.");
+						+ "' was authenticated with the identity provider but could not be created in Openmrs.");
 				log.info("ValidationException: " + cause.getMessage());
 			} else {
-                log.warn("The user '" + userInfo + "' could not be authenticated with the identity provider.");
-            }
+				log.warn("The user '" + userInfo + "' could not be authenticated with the identity provider.");
+			}
 			throw e;
 		}
 		log.info("The user '" + userInfo + "' was successfully authenticated with the identity provider.");

@@ -130,6 +130,14 @@ If a user authenticates as 'jdoe' with the OAuth 2.0 provider, OpenMRS will atte
   * A new provider account will be created if it doesn't exist yet.
   * If the provider account already exists and is retired, it will be unretired.
 
+#### Some OAuth providers might not add empty or unset fields to the response
+I order to support this you can set the allowMissingProperties property.
+```java
+openmrs.mapping.allowMissingProperties=true
+```
+With this property set, mapped fields that are missing from the JSON will not throw an error.  
+This will generally only affect the log-output as the getString method defaults to returning a null-value for missing fields. 
+
 ## Redirect URL after successful login
 By default the user will be redirected to the root URL `/` after a successul login. The redirect URL can be modified by using the global property (GP) `oauth2login.redirectUriAfterLogin`.
 For example when the module is used within the Reference Application with the two-screen login enabled, this GP can be used to enforce a redirect to the login GSP page (hence kicking in its Java controller logic):
