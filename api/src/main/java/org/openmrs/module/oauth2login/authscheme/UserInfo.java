@@ -55,11 +55,15 @@ public class UserInfo {
 	public static final String PROP_ROLES = MAPPINGS_PFX + "user.roles";
 	
 	public final static String PROP_PROVIDER = MAPPINGS_PFX + "user.provider";
+
+    public final static String PROP_ALLOW_MISSING_MAPPED_PROPERTIES = MAPPINGS_PFX + "allowMissingMappedProperties";
 	
-	private String json; // the user info json
+	private final String json; // the user info json
 	
-	private Properties props;
-	
+	private final Properties props;
+
+	private final boolean allowMissingMappedProperties;
+
 	/**
 	 * The user info object representation is built from the user info JSON and the OAuth2 mapping
 	 * properties file. The OAuth2 properties file defines the mappings between OpenMRS meaningful
@@ -73,6 +77,7 @@ public class UserInfo {
 	public UserInfo(Properties oauth2Props, String userInfoJson) {
 		this.props = oauth2Props;
 		this.json = userInfoJson;
+		allowMissingMappedProperties = props.getProperty(PROP_ALLOW_MISSING_MAPPED_PROPERTIES, "false").equals("true");
 	}
 	
 	@Override
@@ -90,7 +95,7 @@ public class UserInfo {
 	 * @throws IllegalArgumentException when the requested property key is not documented in the
 	 *             OAuth2 properties mapping file.
 	 * @throws PathNotFoundException when the mapped JSON key cannot be located in the user info
-	 *             JSON.
+	 *             JSON. No exception is thrown if PROP_ALLOW_MISSING_PROPERTIES is true.
 	 * @param propertyKey The OpenMRS property whose value is to be fetched out of the user info
 	 *            JSON, eg. "openmrs.mapping.user.username".
 	 * @return The user info JSON value for the specified OpenMRS property key.
@@ -102,8 +107,13 @@ public class UserInfo {
 				return JsonPath.read(json, "$." + jsonKey);
 			}
 			catch (PathNotFoundException e) {
-				throw new PathNotFoundException("There was an error when reading the JSON path $." + jsonKey
-				        + " mapped from '" + propertyKey + "' in the user info JSON.", e);
+				if (!allowMissingMappedProperties) {
+					throw new PathNotFoundException("There was an error when reading the JSON path $." + jsonKey
+							+ " mapped from '" + propertyKey + "' in the user info JSON.", e);
+				}
+				log.debug(
+						"The JSON path $.{} mapped from '{}' was not found in the user info JSON, but {} was 'true' so we continue and return null.",
+						jsonKey, propertyKey, PROP_ALLOW_MISSING_MAPPED_PROPERTIES);
 			}
 		}
 		return null;
@@ -211,9 +221,13 @@ public class UserInfo {
 	public List<String> getRoleNames() {
 		Object val = null;
 		try {
+			if (!props.containsKey(PROP_ROLES)) {
+				return null;
+			}
 			val = get(PROP_ROLES);
 			if (val == null) {
-				return null;
+				// This way it matches the behavior from the catch block, when the field is missing and we allow missing mapped properties
+				return Collections.emptyList();
 			}
 		}
 		catch (RuntimeException e) {
