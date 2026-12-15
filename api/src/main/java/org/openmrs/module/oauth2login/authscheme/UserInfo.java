@@ -56,13 +56,13 @@ public class UserInfo {
 	
 	public final static String PROP_PROVIDER = MAPPINGS_PFX + "user.provider";
 
-    public final static String PROP_ALLOW_MISSING_PROPERTIES = MAPPINGS_PFX + "allowMissingProperties";
+    public final static String PROP_ALLOW_MISSING_MAPPED_PROPERTIES = MAPPINGS_PFX + "allowMissingMappedProperties";
 	
 	private final String json; // the user info json
 	
 	private final Properties props;
 
-	private final boolean allowMissingProperties;
+	private final boolean allowMissingMappedProperties;
 
 	/**
 	 * The user info object representation is built from the user info JSON and the OAuth2 mapping
@@ -77,7 +77,7 @@ public class UserInfo {
 	public UserInfo(Properties oauth2Props, String userInfoJson) {
 		this.props = oauth2Props;
 		this.json = userInfoJson;
-		allowMissingProperties = props.getProperty(PROP_ALLOW_MISSING_PROPERTIES, "false").equals("true");
+		allowMissingMappedProperties = props.getProperty(PROP_ALLOW_MISSING_MAPPED_PROPERTIES, "false").equals("true");
 	}
 	
 	@Override
@@ -107,13 +107,13 @@ public class UserInfo {
 				return JsonPath.read(json, "$." + jsonKey);
 			}
 			catch (PathNotFoundException e) {
-				if (!allowMissingProperties) {
+				if (!allowMissingMappedProperties) {
 					throw new PathNotFoundException("There was an error when reading the JSON path $." + jsonKey
 							+ " mapped from '" + propertyKey + "' in the user info JSON.", e);
 				}
 				log.debug(
 						"The JSON path $.{} mapped from '{}' was not found in the user info JSON, but {} was 'true' so we continue and return null.",
-						jsonKey, propertyKey, PROP_ALLOW_MISSING_PROPERTIES);
+						jsonKey, propertyKey, PROP_ALLOW_MISSING_MAPPED_PROPERTIES);
 			}
 		}
 		return null;
@@ -221,9 +221,13 @@ public class UserInfo {
 	public List<String> getRoleNames() {
 		Object val = null;
 		try {
+			if (!props.containsKey(PROP_ROLES)) {
+				return null;
+			}
 			val = get(PROP_ROLES);
 			if (val == null) {
-				return null;
+				// This way it matches the behavior from the catch block, when the field is missing and we allow missing mapped properties
+				return Collections.emptyList();
 			}
 		}
 		catch (RuntimeException e) {

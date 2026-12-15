@@ -131,9 +131,9 @@ If a user authenticates as 'jdoe' with the OAuth 2.0 provider, OpenMRS will atte
   * If the provider account already exists and is retired, it will be unretired.
 
 #### Some OAuth providers might not add empty or unset fields to the response
-I order to support this you can set the allowMissingProperties property.
+In order to support this you can set the allowMissingMappedProperties property.
 ```java
-openmrs.mapping.allowMissingProperties=true
+openmrs.mapping.allowMissingMappedProperties=true
 ```
 With this property set, mapped fields that are missing from the JSON will not throw an error.  
 This will generally only affect the log-output as the getString method defaults to returning a null-value for missing fields. 
