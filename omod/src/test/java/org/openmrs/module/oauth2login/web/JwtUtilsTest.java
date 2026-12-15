@@ -1,5 +1,8 @@
 package org.openmrs.module.oauth2login.web;
 
+import static io.jsonwebtoken.SignatureAlgorithm.ES256;
+import static io.jsonwebtoken.SignatureAlgorithm.ES384;
+import static io.jsonwebtoken.SignatureAlgorithm.ES512;
 import static io.jsonwebtoken.SignatureAlgorithm.RS256;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Matchers.anyString;
@@ -15,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.security.KeyPair;
 import java.security.PublicKey;
+import java.security.spec.InvalidKeySpecException;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Properties;
 
@@ -22,6 +27,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.Matchers;
+import org.jose4j.jwk.JsonWebKey;
 import org.jose4j.jwk.JsonWebKeySet;
 import org.junit.Assert;
 import org.junit.Before;
@@ -42,6 +48,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.PrematureJwtException;
+import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.impl.DefaultClaims;
 import io.jsonwebtoken.lang.DateFormats;
 import io.jsonwebtoken.security.Keys;
@@ -70,6 +77,10 @@ public class JwtUtilsTest {
 		Whitebox.setInternalState(JwtUtils.class, PublicKey.class, (Object) null);
 		Whitebox.setInternalState(JwtUtils.class, JsonWebKeySet.class, (Object) null);
 		Whitebox.setInternalState(JwtUtils.class, "keysInitialized", false);
+	}
+	
+	private static String encode(PublicKey key) {
+		return Base64.getEncoder().encodeToString(key.getEncoded());
 	}
 	
 	@Test
@@ -145,6 +156,66 @@ public class JwtUtilsTest {
 		assertEquals(expected.getSubject(), actual.getSubject());
 		assertEquals(expected.getIssuedAt(), actual.getIssuedAt());
 		assertEquals(expected.getExpiration(), actual.getExpiration());
+	}
+	
+	@Test
+	public void parseAndVerifyToken_shouldVerifyATokenSignedWithAnEcKeySetAsAnOauthProperty() throws Exception {
+		for (SignatureAlgorithm algorithm : new SignatureAlgorithm[] { ES256, ES384, ES512 }) {
+			setup();
+			KeyPair keyPair = Keys.keyPairFor(algorithm);
+			when(mockProps.getProperty(OAUTH_PROP_KEY)).thenReturn(encode(keyPair.getPublic()));
+			String jwtToken = Jwts.builder().setSubject("tester").signWith(keyPair.getPrivate(), algorithm).compact();
+			
+			assertEquals("tester", JwtUtils.parseAndVerifyToken(jwtToken, mockProps).getSubject());
+		}
+	}
+	
+	@Test
+	public void parseAndVerifyToken_shouldVerifyATokenSignedWithAnEcKeyFromTheIdentityProvider() throws Exception {
+		final String url = "http://someurl.com";
+		for (SignatureAlgorithm algorithm : new SignatureAlgorithm[] { ES256, ES384, ES512 }) {
+			setup();
+			KeyPair keyPair = Keys.keyPairFor(algorithm);
+			JsonWebKey jwk = JsonWebKey.Factory.newJwk(keyPair.getPublic());
+			jwk.setKeyId("ec-key");
+			when(mockProps.getProperty(OAUTH_PROP_KEYS_URL)).thenReturn(url);
+			when(HttpUtils.getJsonWebKeys(url)).thenReturn(new JsonWebKeySet(jwk).toJson());
+			String jwtToken = Jwts.builder().setHeaderParam("kid", "ec-key").setSubject("tester")
+			        .signWith(keyPair.getPrivate(), algorithm).compact();
+			
+			assertEquals("tester", JwtUtils.parseAndVerifyToken(jwtToken, mockProps).getSubject());
+		}
+	}
+	
+	@Test
+	public void parseAndVerifyToken_shouldFailForATokenSignedWithADifferentEcKey() throws Exception {
+		when(mockProps.getProperty(OAUTH_PROP_KEY)).thenReturn(encode(Keys.keyPairFor(ES256).getPublic()));
+		String jwtToken = Jwts.builder().setSubject("tester").signWith(Keys.keyPairFor(ES256).getPrivate(), ES256).compact();
+		ee.expect(SignatureException.class);
+		
+		JwtUtils.parseAndVerifyToken(jwtToken, mockProps);
+	}
+	
+	@Test
+	public void parseAndVerifyToken_shouldRejectAnEcSignatureThatIsNotInTheJwsFormat() throws Exception {
+		when(mockProps.getProperty(OAUTH_PROP_KEY)).thenReturn(encode(Keys.keyPairFor(ES256).getPublic()));
+		String jwtToken = Jwts.builder().setSubject("tester").signWith(Keys.keyPairFor(ES256).getPrivate(), ES256).compact();
+		//A DER encoded signature where r and s are both 0, unpatched Java 15 to 18 versions accept it for any token
+		byte[] signature = new byte[] { 0x30, 6, 2, 1, 0, 2, 1, 0 };
+		String forged = jwtToken.substring(0, jwtToken.lastIndexOf('.') + 1)
+		        + Base64.getUrlEncoder().withoutPadding().encodeToString(signature);
+		ee.expect(SignatureException.class);
+		ee.expectMessage("ES256 signatures must be exactly 64 bytes");
+		
+		JwtUtils.parseAndVerifyToken(forged, mockProps);
+	}
+	
+	@Test
+	public void stringToPublicKey_shouldFailForAKeyThatIsNeitherRsaNorEc() throws Exception {
+		ee.expect(InvalidKeySpecException.class);
+		ee.expectMessage("The configured public key must be a valid RSA or EC public key");
+		
+		JwtUtils.stringToPublicKey(Base64.getEncoder().encodeToString("not a key".getBytes(StandardCharsets.UTF_8)));
 	}
 	
 	@Test

@@ -168,9 +168,9 @@ Upon receiving the HTTP request, OpenMRS reads the JWT from the header and verif
 
 #### Configuration
 OpenMRS needs a key to verify the signature of a JWT. For enhanced security, the module only 
-supports asymmetric algorithms. Currently, only RSA-based algorithms (namely RS256, RS384, RS512, PS256, PS384, PS512) are 
-supported. Therefore, you need to provide a public key from the identity provider to be used to verify the JWT 
-signatures. The public key can be configured in 3 ways and below is the lookup order:
+supports asymmetric algorithms. Currently, RSA-based algorithms (namely RS256, RS384, RS512, PS256, PS384, PS512) and 
+elliptic curve algorithms (namely ES256, ES384, ES512) are supported. Therefore, you need to provide a public key 
+from the identity provider to be used to verify the JWT signatures. The public key can be configured in 3 ways and below is the lookup order:
 1. From the **oauth2.properties** file as the value of the `publicKey` property.
 2. From a specific file located in the application data directory or its subdirectories, this file is configured via the **oauth2.properties** file as the value of the `publicKeyFilename` property.
 3. The module fetches all known keys from the identity provider at the URL configured as the value of the `keysUrl` property in the **oauth2.properties** file.

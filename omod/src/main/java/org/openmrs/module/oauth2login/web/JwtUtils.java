@@ -6,6 +6,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PublicKey;
+import java.security.spec.InvalidKeySpecException;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Properties;
@@ -48,7 +49,10 @@ public class JwtUtils {
 	public static final String[] SUPPORTED_ALGORITHMS = new String[] { AlgorithmIdentifiers.RSA_USING_SHA256,
 	        AlgorithmIdentifiers.RSA_USING_SHA384, AlgorithmIdentifiers.RSA_USING_SHA512,
 	        AlgorithmIdentifiers.RSA_PSS_USING_SHA256, AlgorithmIdentifiers.RSA_PSS_USING_SHA384,
-	        AlgorithmIdentifiers.RSA_PSS_USING_SHA512 };
+	        AlgorithmIdentifiers.RSA_PSS_USING_SHA512, AlgorithmIdentifiers.ECDSA_USING_P256_CURVE_AND_SHA256,
+	        AlgorithmIdentifiers.ECDSA_USING_P384_CURVE_AND_SHA384, AlgorithmIdentifiers.ECDSA_USING_P521_CURVE_AND_SHA512 };
+	
+	private static final String[] SUPPORTED_KEY_TYPES = new String[] { "RSA", "EC" };
 	
 	/**
 	 * Parses and verifies a JWT token
@@ -136,17 +140,25 @@ public class JwtUtils {
 	}
 	
 	/**
-	 * Parses a base64 encoded string and creates a PublicKey object
+	 * Parses a base64 encoded string and creates a PublicKey object, the key can be an RSA or EC
+	 * key
 	 * 
 	 * @param publicKeyTxt public key String
 	 * @return PublicKey object
 	 * @throws Exception
 	 */
 	public static PublicKey stringToPublicKey(String publicKeyTxt) throws Exception {
-		//TODO Support other key types other than RSA depending on the alg value in the token header
-		KeyFactory keyFactory = KeyFactory.getInstance("RSA");
 		X509EncodedKeySpec keySpec = new X509EncodedKeySpec(Base64.getDecoder().decode(publicKeyTxt));
-		return keyFactory.generatePublic(keySpec);
+		for (String keyType : SUPPORTED_KEY_TYPES) {
+			try {
+				return KeyFactory.getInstance(keyType).generatePublic(keySpec);
+			}
+			catch (InvalidKeySpecException e) {
+				log.debug("The configured public key is not a valid {} key", keyType);
+			}
+		}
+		
+		throw new InvalidKeySpecException("The configured public key must be a valid RSA or EC public key");
 	}
 	
 }
