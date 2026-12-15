@@ -74,6 +74,13 @@
 	<build>
 		<plugins>
 			<plugin>
+				<!-- The parent POM manages JUnit 4.11 and from 3.6.0 Surefire only runs JUnit 4.12+.
+					Without a version here, Maven picks its own default, which depends on the Maven release. -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+			</plugin>
+			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.1</version>
