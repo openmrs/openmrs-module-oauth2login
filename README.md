@@ -125,6 +125,7 @@ openmrs.mapping.user.provider=provider
 #### Example
 If a user authenticates as 'jdoe' with the OAuth 2.0 provider, OpenMRS will attempt to fetch the user 'jdoe'.
 * If a 'jdoe' user can be found in OpenMRS, then it will updated as per the user info JSON and become the authenticated user.
+  * If the user cannot be updated, for instance because its new email is already used by another OpenMRS user, the authentication is denied and the reason is logged. This is so that a role removed with the identity provider never stays in effect.
 * If a 'jdoe' user cannot be found in OpenMRS, it will be created as per the user info JSON and become the authenticated user.
 * 'jdoe' user is also associated to a new provider account if the `provider` is unspecified or set to `true`.
   * A new provider account will be created if it doesn't exist yet.

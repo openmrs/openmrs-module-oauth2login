@@ -64,7 +64,15 @@ public class OAuth2LoginActivator extends BaseModuleActivator implements DaemonT
 	 */
 	public void started() {
 		log.info("Started " + OAuth2LoginConstants.MODULE_NAME);
-		
+	}
+	
+	/**
+	 * The authentication scheme is a new bean after each refresh of the application context, at
+	 * startup as well as when another module is started or stopped at runtime, so it is given the
+	 * daemon token here rather than in {@link #started()}, which only runs when this module starts.
+	 */
+	@Override
+	public void contextRefreshed() {
 		Context.getRegisteredComponent(AUTH_SCHEME_COMPONENT, DaemonTokenAware.class).setDaemonToken(daemonToken);
 	}
 	

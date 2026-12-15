@@ -20,15 +20,48 @@ public class UpdateUserTask implements Runnable {
 	
 	private UserInfo userInfo;
 	
+	private volatile boolean completed;
+	
+	private volatile RuntimeException failure;
+	
 	public UpdateUserTask(UserService userService, UserInfo userInfo) {
 		this.userService = userService;
 		this.userInfo = userInfo;
 	}
 	
+	/**
+	 * Updates the user from the user info. Nothing is thrown since this runs in a daemon thread,
+	 * the outcome is read with {@link #isCompleted()} and {@link #getFailure()}.
+	 */
 	@Override
 	public void run() {
-		User user = userService.getUserByUsername(userInfo.getUsername());
-		userService.saveUser(updated(user));
+		try {
+			User user = userService.getUserByUsername(userInfo.getUsername());
+			// at the first sign-in there is no user yet, it is created by the authentication scheme
+			if (user != null) {
+				userService.saveUser(updated(user));
+			}
+			completed = true;
+		}
+		catch (RuntimeException e) {
+			failure = e;
+			log.error("The OpenMRS user '" + userInfo.getUsername() + "' could not be updated from the user info.", e);
+		}
+	}
+	
+	/**
+	 * @return true if the user was updated, or did not exist yet, false if the update failed or has
+	 *         not finished.
+	 */
+	public boolean isCompleted() {
+		return completed;
+	}
+	
+	/**
+	 * @return What made the update fail, if anything was thrown.
+	 */
+	public RuntimeException getFailure() {
+		return failure;
 	}
 	
 	/**
